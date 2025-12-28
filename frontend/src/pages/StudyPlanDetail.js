@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
-import { studyPlansAPI, quizzesAPI } from "../services/api";
+import { studyPlansAPI, quizzesAPI, resourcesAPI } from "../services/api";
 
 function StudyPlanDetail() {
   const { planId } = useParams();
@@ -10,6 +10,8 @@ function StudyPlanDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [generatingQuiz, setGeneratingQuiz] = useState(null);
+  const [topicResources, setTopicResources] = useState({});
+  const [loadingResources, setLoadingResources] = useState({});
 
   useEffect(() => {
     fetchPlan();
@@ -94,6 +96,34 @@ function StudyPlanDetail() {
       fetchPlan();
     } catch (err) {
       setError(err.response?.data?.error || "Failed to update topic status");
+    }
+  };
+
+  const fetchResourcesForTopic = async (topicName) => {
+    if (topicResources[topicName]) {
+      return; // Already loaded
+    }
+
+    setLoadingResources(prev => ({ ...prev, [topicName]: true }));
+    try {
+      const response = await resourcesAPI.getResources({
+        topic: topicName,
+        subject: plan?.course_name || "",
+        difficulty_level: plan?.difficulty_level || "Standard",
+        limit: 4
+      });
+      setTopicResources(prev => ({
+        ...prev,
+        [topicName]: response.data.resources || []
+      }));
+    } catch (error) {
+      console.error("Error fetching resources:", error);
+      setTopicResources(prev => ({
+        ...prev,
+        [topicName]: []
+      }));
+    } finally {
+      setLoadingResources(prev => ({ ...prev, [topicName]: false }));
     }
   };
 
@@ -220,6 +250,74 @@ function StudyPlanDetail() {
                       </span>
                     ))}
                   </div>
+                </div>
+
+                {/* Resource Recommendations */}
+                <div className="mt-4">
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="font-semibold text-sm">Study Resources:</p>
+                    <button
+                      onClick={() => fetchResourcesForTopic(topic.topic_name)}
+                      className="text-xs text-indigo-600 hover:text-indigo-800"
+                    >
+                      {loadingResources[topic.topic_name] 
+                        ? "Loading..." 
+                        : topicResources[topic.topic_name] 
+                        ? "Refresh" 
+                        : "Load Resources"}
+                    </button>
+                  </div>
+                  {loadingResources[topic.topic_name] ? (
+                    <div className="text-sm text-gray-500 py-2">
+                      Loading resources...
+                    </div>
+                  ) : topicResources[topic.topic_name]?.length > 0 ? (
+                    <div className="space-y-2">
+                      {topicResources[topic.topic_name].slice(0, 3).map((resource, idx) => (
+                        <div
+                          key={resource._id || idx}
+                          className="bg-gray-50 border border-gray-200 rounded p-3 text-sm"
+                        >
+                          <div className="flex items-start justify-between">
+                            <div className="flex-1">
+                              <a
+                                href={resource.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="font-medium text-indigo-600 hover:text-indigo-800"
+                              >
+                                {resource.title}
+                              </a>
+                              {resource.description && (
+                                <p className="text-gray-600 text-xs mt-1 line-clamp-2">
+                                  {resource.description}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex items-center space-x-2 mt-2 text-xs text-gray-500">
+                            {resource.resource_type && (
+                              <span>{resource.resource_type}</span>
+                            )}
+                            {resource.estimated_time_minutes && (
+                              <span>• {resource.estimated_time_minutes} min</span>
+                            )}
+                            {resource.is_free && (
+                              <span className="text-green-600">• Free</span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : topicResources[topic.topic_name]?.length === 0 ? (
+                    <div className="text-sm text-gray-500 py-2">
+                      No resources available for this topic.
+                    </div>
+                  ) : (
+                    <div className="text-sm text-gray-500 py-2">
+                      Click "Load Resources" to see recommended study materials.
+                    </div>
+                  )}
                 </div>
 
                 <div className="mt-4 flex space-x-2">

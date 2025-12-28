@@ -84,6 +84,12 @@ def create_indexes():
         db.resources.create_index([("resource_type", 1), ("difficulty_level", 1)])
         db.resources.create_index("subject")
         
+        # Feedback templates indexes
+        db.feedback_templates.create_index([("score_range_min", 1), ("score_range_max", 1)])
+        db.feedback_templates.create_index("discipline")
+        db.feedback_templates.create_index("emotional_tone")
+        db.feedback_templates.create_index("is_active")
+        
         # User progress indexes
         db.user_progress.create_index([("user_id", 1), ("course_id", 1)])
         

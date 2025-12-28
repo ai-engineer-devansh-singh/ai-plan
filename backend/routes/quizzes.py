@@ -110,9 +110,28 @@ def submit_quiz(quiz_id, user_id, user_email):
         total_questions = len(quiz['questions'])
         percentage = (score / total_questions * 100) if total_questions > 0 else 0
         
-        # Generate feedback
-        from ml_models.feedback_generator import generate_feedback
-        feedback = generate_feedback(percentage, quiz['topic_name'], quiz['course_id'])
+        # Generate feedback using enhanced ML model
+        from ml_models.feedback_generator import feedback_generator
+        
+        # Try to get improvement trend from user progress
+        improvement_trend = None
+        try:
+            from models.quiz import QuizAttempt
+            previous_attempts = QuizAttempt.find_by_user(user_id, limit=5)
+            if len(previous_attempts) >= 2:
+                # Calculate trend (simple: compare last two attempts)
+                recent_scores = [a.get('percentage', 0) for a in previous_attempts[:2]]
+                if len(recent_scores) == 2:
+                    improvement_trend = recent_scores[0] - recent_scores[1]
+        except:
+            pass
+        
+        feedback = feedback_generator.generate_contextual_feedback(
+            percentage=percentage,
+            topic_name=quiz['topic_name'],
+            course_id=quiz['course_id'],
+            improvement_trend=improvement_trend
+        )
         
         # Identify weak topics
         weak_topics = []

@@ -1,43 +1,41 @@
 from flask import Blueprint, request, jsonify
 from utils.auth import token_required
 from database import get_db
+from models.user import User
+from ml_models.resource_recommender import resource_recommender
 
 resources_bp = Blueprint('resources', __name__)
 
 @resources_bp.route('', methods=['GET'])
 @token_required
 def get_resources(user_id, user_email):
-    """Get resource recommendations for a topic"""
+    """Get ML-powered resource recommendations for a topic"""
     try:
         topic_name = request.args.get('topic')
         subject = request.args.get('subject')
         difficulty_level = request.args.get('difficulty_level', 'Introductory')
-        resource_type = request.args.get('resource_type')
+        limit = int(request.args.get('limit', 6))
         
         if not topic_name and not subject:
             return jsonify({'error': 'topic or subject parameter is required'}), 400
         
-        db = get_db()
+        # Get user preferences if available
+        user_preferences = None
+        try:
+            user = User.find_by_id(user_id)
+            if user and 'preferences' in user:
+                user_preferences = user['preferences']
+        except:
+            pass
         
-        # Build query
-        query = {}
-        if topic_name:
-            query['related_topics'] = {'$regex': topic_name, '$options': 'i'}
-        if subject:
-            query['subject'] = {'$regex': subject, '$options': 'i'}
-        if difficulty_level:
-            query['difficulty_level'] = difficulty_level
-        if resource_type:
-            query['resource_type'] = resource_type
-        
-        # Fetch resources
-        resources = list(db.resources.find(query).limit(6))
-        
-        # Convert ObjectIds to strings
-        for resource in resources:
-            resource['_id'] = str(resource['_id'])
-            if 'related_topics' in resource:
-                resource['related_topics'] = [str(t) for t in resource['related_topics']]
+        # Use ML-powered resource recommender
+        resources = resource_recommender.recommend_resources(
+            topic_name=topic_name or '',
+            subject=subject or '',
+            difficulty_level=difficulty_level,
+            user_preferences=user_preferences,
+            limit=limit
+        )
         
         # If no resources found, return default recommendations
         if not resources:
@@ -45,7 +43,8 @@ def get_resources(user_id, user_email):
         
         return jsonify({
             'resources': resources,
-            'count': len(resources)
+            'count': len(resources),
+            'method': 'ml_powered'
         }), 200
         
     except Exception as e:

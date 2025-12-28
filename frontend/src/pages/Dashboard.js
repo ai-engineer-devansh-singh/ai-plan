@@ -233,20 +233,51 @@ function Dashboard() {
           <h2 className="text-2xl font-bold mb-4">Recent Quiz Attempts</h2>
           {dashboardData?.recent_quiz_attempts?.length > 0 ? (
             <div className="space-y-4">
-              {dashboardData.recent_quiz_attempts.map((attempt) => (
-                <div key={attempt._id} className="border rounded-lg p-4">
-                  <h3 className="text-xl font-semibold">
-                    {attempt.topic_name}
-                  </h3>
-                  <p className="text-gray-600">
-                    Score: {attempt.score}/{attempt.total_questions} (
-                    {attempt.percentage}%)
-                  </p>
-                  <p className="text-sm text-gray-500">
-                    {new Date(attempt.completed_at).toLocaleDateString()}
-                  </p>
-                </div>
-              ))}
+              {dashboardData.recent_quiz_attempts.map((attempt) => {
+                const getScoreColor = (percentage) => {
+                  if (percentage >= 90) return "text-green-600";
+                  if (percentage >= 70) return "text-blue-600";
+                  if (percentage >= 50) return "text-yellow-600";
+                  return "text-red-600";
+                };
+
+                const getScoreBgColor = (percentage) => {
+                  if (percentage >= 90) return "bg-green-50 border-green-200";
+                  if (percentage >= 70) return "bg-blue-50 border-blue-200";
+                  if (percentage >= 50) return "bg-yellow-50 border-yellow-200";
+                  return "bg-red-50 border-red-200";
+                };
+
+                return (
+                  <div
+                    key={attempt._id}
+                    className={`border-2 rounded-lg p-4 ${getScoreBgColor(attempt.percentage)}`}
+                  >
+                    <div className="flex justify-between items-start mb-2">
+                      <div>
+                        <h3 className="text-xl font-semibold">
+                          {attempt.topic_name}
+                        </h3>
+                        <p className={`text-lg font-bold ${getScoreColor(attempt.percentage)}`}>
+                          Score: {attempt.score}/{attempt.total_questions} (
+                          {attempt.percentage?.toFixed(1) || attempt.percentage}%)
+                        </p>
+                      </div>
+                      <p className="text-sm text-gray-500">
+                        {new Date(attempt.completed_at).toLocaleDateString()}
+                      </p>
+                    </div>
+                    {attempt.feedback && (
+                      <div className="mt-3 pt-3 border-t border-gray-300">
+                        <p className="text-sm font-medium text-gray-700 mb-1">
+                          💬 Feedback:
+                        </p>
+                        <p className="text-gray-600 italic">{attempt.feedback}</p>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           ) : (
             <p className="text-gray-600">
